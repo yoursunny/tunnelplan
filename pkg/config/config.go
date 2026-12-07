@@ -4,6 +4,8 @@ import "net/netip"
 
 // Config configures the tunnels of a network.
 type Config struct {
+	// Default MTU, defaults to 1420.
+	MTU int `toml:"mtu"`
 	// Subnet for linknets, which must be IPv6 with a minimum of /96 subnet size.
 	Linknets netip.Prefix `toml:"linknets"`
 	// Node configuration.
@@ -19,7 +21,7 @@ type Node struct {
 	// Hostname.
 	Hostname string `toml:"hostname"`
 	// Endpoint IP addresses, may have IPv4 and IPv6.
-	Endpoints []netip.Prefix `toml:"endpoints"`
+	Endpoints []netip.Addr `toml:"endpoints"`
 	// External (inter-network) tunnel configurations.
 	// Each map key is the remote provider name.
 	ExtTunnels map[string]*ExtTunnel `toml:"ext-tunnels"`
@@ -27,8 +29,10 @@ type Node struct {
 
 // IntTunnel configures an internal (intra-network) tunnel between exactly two nodes within the network.
 type IntTunnel struct {
-	// Tunnel type, one of "sit", "gre", "ip6gre", default to "ip6gre".
+	// Tunnel type, one of "sit" "gre" "ip6gre", default to "ip6gre".
 	Type string `toml:"type,omitempty"`
+	// MTU, defaults to Config.MTU.
+	MTU int `toml:"mtu,omitempty"`
 	// Network interface configuration on first node.
 	Netif0 *TunnelNetif `toml:"netif0,omitempty"`
 	// Network interface configuration on second node.
@@ -37,12 +41,14 @@ type IntTunnel struct {
 
 // ExtTunnel configures an external (inter-network) tunnel to a remote endpoint outside the network.
 type ExtTunnel struct {
-	// Tunnel type, one of "sit", "gre", "ip6gre".
+	// Tunnel type, one of "sit" "gre" "ip6gre", required.
 	Type string `toml:"type"`
+	// MTU, defaults to Config.MTU.
+	MTU int `toml:"mtu,omitempty"`
 	// Remote endpoint IP address.
 	Remote netip.Addr `toml:"remote"`
 	// Network interface configuration on local node.
-	Netif *TunnelNetif `toml:"netif0,omitempty"`
+	Netif *TunnelNetif `toml:"netif,omitempty"`
 }
 
 // TunnelNetif configures a network interface on one side of a tunnel.
