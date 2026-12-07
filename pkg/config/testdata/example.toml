@@ -1,0 +1,44 @@
+# Example tunnelplan.toml using documentation prefixes (RFC 5737 / RFC 3849).
+linknets = "2001:db8:a301::/48"
+
+[nodes]
+
+[nodes.a0]
+hostname = "vps0"
+endpoints = ["192.0.2.10", "2001:db8:10::10"]
+
+[nodes.b0]
+hostname = "box0"
+endpoints = ["2001:db8:20::20"]
+
+[nodes.c0]
+hostname = "ixp0"
+endpoints = ["192.0.2.30", "2001:db8:30::30"]
+
+[nodes.c0.ext-tunnels.he]
+type = "sit"
+remote = "192.0.2.1"
+
+[nodes.c0.ext-tunnels.he.netif]
+addresses = ["2001:db8:ff::2/64"]
+routes = [{ to = "2001:db8:ee::/48", via = "2001:db8:ff::1" }]
+
+[int-tunnels]
+
+# vps0 - box0: box0 is IPv6-only; it receives the default route over the tunnel.
+[int-tunnels.a0b0]
+[int-tunnels.a0b0.netif0]
+routes = [{ to = "2001:db8:200::/56" }]
+[int-tunnels.a0b0.netif1]
+routes = [{ to = "::/0" }]
+
+# vps0 - ixp0: ixp0 reaches the IPv4 internet via vps0 (NAT on vps0 is manual).
+[int-tunnels.a0c0]
+[int-tunnels.a0c0.netif0]
+addresses = ["198.51.100.1/30"]
+[int-tunnels.a0c0.netif1]
+addresses = ["198.51.100.2/30"]
+routes = [{ to = "0.0.0.0/0" }]
+
+# box0 - ixp0: plain tunnel, everything derived.
+[int-tunnels.b0c0]
