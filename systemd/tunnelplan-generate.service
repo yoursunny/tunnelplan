@@ -1,0 +1,12 @@
+[Unit]
+Description=Generate tunnelplan networkd units
+Documentation=https://github.com/yoursunny/tunnelplan
+Before=systemd-networkd.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tunnelplan generate
+
+[Install]
+WantedBy=multi-user.target

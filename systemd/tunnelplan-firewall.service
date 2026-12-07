@@ -1,0 +1,14 @@
+[Unit]
+Description=tunnelplan firewall rules
+Documentation=https://github.com/yoursunny/tunnelplan
+After=ufw.service systemd-networkd.service
+Wants=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/tunnelplan firewall up
+ExecStop=/usr/local/bin/tunnelplan firewall down
+
+[Install]
+WantedBy=multi-user.target
