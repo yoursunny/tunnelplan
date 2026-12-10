@@ -7,6 +7,28 @@ After=local-fs.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/tunnelplan generate
+# Least privilege: the program reads /etc/tunnelplan.toml and the hostname,
+# and writes only in /run/systemd/network. No subprocesses, no sockets,
+# no capabilities.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/run/systemd/network
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+RestrictAddressFamilies=none
 
 [Install]
 WantedBy=multi-user.target

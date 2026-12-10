@@ -86,7 +86,7 @@ If necessary, arbitrary non-structured commands could be placed in a systemd dro
 ## Build and install
 
 ```bash
-go build -o /usr/local/bin/tunnelplan .
+CGO_ENABLED=0 go build -o /usr/local/bin/tunnelplan .
 cp systemd/tunnelplan-generate.service systemd/tunnelplan-firewall.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable tunnelplan-generate.service tunnelplan-firewall.service

@@ -9,6 +9,30 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/bin/tunnelplan firewall up
 ExecStop=/usr/local/bin/tunnelplan firewall down
+# Least privilege: the program reads /etc/tunnelplan.toml and execs
+# iptables/ip6tables, which talk to the kernel over netlink and take the
+# /run/xtables.lock file (hence /run must stay writable under
+# ProtectSystem=strict). CAP_NET_ADMIN is the only capability netfilter
+# administration needs on the nft backend; CAP_NET_RAW would only be
+# required by the legacy backend's SOCK_RAW control socket.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/run
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_NETLINK AF_INET AF_INET6
 
 [Install]
 WantedBy=multi-user.target
