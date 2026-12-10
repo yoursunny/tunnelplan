@@ -196,6 +196,67 @@ ifname = "tun0"
 `,
 			want: "is used by both",
 		},
+		"unspecified endpoint": {
+			doc: `
+linknets = "2001:db8:a301::/48"
+[nodes.a0]
+hostname = "vps0"
+endpoints = ["0.0.0.0"]
+`,
+			want: "unspecified address",
+		},
+		"multicast external remote": {
+			doc: `
+linknets = "2001:db8:a301::/48"
+[nodes.c0]
+hostname = "ixp0"
+endpoints = ["192.0.2.30"]
+[nodes.c0.ext-tunnels.he]
+type = "sit"
+remote = "224.0.0.1"
+`,
+			want: "multicast address",
+		},
+		"address collision across tunnels": {
+			doc: `
+linknets = "2001:db8:a301::/48"
+[nodes.a0]
+hostname = "vps0"
+endpoints = ["2001:db8:10::10"]
+[nodes.b0]
+hostname = "box0"
+endpoints = ["2001:db8:20::20"]
+[nodes.c0]
+hostname = "ixp0"
+endpoints = ["2001:db8:30::30"]
+[int-tunnels.a0b0]
+[int-tunnels.a0b0.netif0]
+addresses = ["2001:db8:99::1/64"]
+[int-tunnels.a0c0]
+[int-tunnels.a0c0.netif0]
+addresses = ["2001:db8:99::1/64"]
+`,
+			want: "is assigned by both",
+		},
+		"address collides with other tunnel linknet": {
+			doc: `
+linknets = "2001:db8:a301::/48"
+[nodes.a0]
+hostname = "vps0"
+endpoints = ["2001:db8:10::10"]
+[nodes.b0]
+hostname = "box0"
+endpoints = ["2001:db8:20::20"]
+[nodes.c0]
+hostname = "ixp0"
+endpoints = ["2001:db8:30::30"]
+[int-tunnels.a0b0]
+[int-tunnels.a0c0]
+[int-tunnels.a0c0.netif0]
+addresses = ["2001:db8:a301::a0b0:0/127"]
+`,
+			want: "is assigned by both",
+		},
 		"mtu below IPv6 minimum": {
 			doc: `
 linknets = "2001:db8:a301::/48"
@@ -235,6 +296,43 @@ func TestLoadRejectsUnknownKey(t *testing.T) {
 	_, err := config.Load([]byte("linknets = \"2001:db8::/48\"\nbogus = 1\n"))
 	if err == nil || !strings.Contains(err.Error(), "unknown key") {
 		t.Fatalf("err = %v, want unknown key error", err)
+	}
+}
+
+func TestGREtunnel(t *testing.T) {
+	cfg, err := config.Load([]byte(`
+linknets = "2001:db8:a301::/48"
+[nodes.a0]
+hostname = "vps0"
+endpoints = ["192.0.2.10", "2001:db8:10::10"]
+[nodes.b0]
+hostname = "box0"
+endpoints = ["192.0.2.20"]
+[int-tunnels.a0b0]
+type = "gre"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := cfg.Validate(); len(errs) > 0 {
+		t.Fatalf("gre config has errors: %v", errs)
+	}
+	ifaces, err := cfg.Ifaces("a0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ifaces) != 1 {
+		t.Fatalf("got %d ifaces, want 1", len(ifaces))
+	}
+	iface := ifaces[0]
+	if iface.Kind != "gre" || iface.Ifname != "gre-b0" {
+		t.Errorf("iface = %s/%s, want gre/gre-b0", iface.Kind, iface.Ifname)
+	}
+	if iface.Local != netip.MustParseAddr("192.0.2.10") || iface.Remote != netip.MustParseAddr("192.0.2.20") {
+		t.Errorf("endpoints = %s -> %s, want IPv4 endpoints", iface.Local, iface.Remote)
+	}
+	if iface.Linknet != netip.MustParsePrefix("2001:db8:a301::a0b0:0/127") {
+		t.Errorf("linknet = %s, want the derived /127 even on a gre tunnel", iface.Linknet)
 	}
 }
 

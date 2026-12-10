@@ -62,7 +62,7 @@ func SelectLocal(node *Node, netif *TunnelNetif, kind string) (netip.Addr, bool)
 func (cfg *Config) LinknetAddr(key string, side int) netip.Prefix {
 	word64, _ := strconv.ParseUint(key, 16, 16)
 	word := uint16(word64)
-	b := cfg.Linknets.Addr().As16()
+	b := cfg.Linknets.Masked().Addr().As16()
 	binary.BigEndian.PutUint16(b[12:14], word)
 	binary.BigEndian.PutUint16(b[14:16], uint16(side))
 	return netip.PrefixFrom(netip.AddrFrom16(b), 127)

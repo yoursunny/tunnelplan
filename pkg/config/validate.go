@@ -58,6 +58,7 @@ func (cfg *Config) Validate() []error {
 			if endpoint.Is4In6() {
 				v.errorf("node %s: endpoint %s is an IPv4-in-IPv6 address, write it as IPv4", hexname, endpoint)
 			}
+			v.checkEndpoint(fmt.Sprintf("node %s endpoint", hexname), endpoint)
 			if seen[endpoint.Unmap()] {
 				v.errorf("node %s: endpoint %s is listed twice", hexname, endpoint)
 			}
@@ -133,7 +134,10 @@ func (cfg *Config) Validate() []error {
 				v.errorf("%s: remote endpoint is missing", owner)
 			} else if tun.Remote.Is4In6() {
 				v.errorf("%s: remote endpoint %s is an IPv4-in-IPv6 address, write it as IPv4", owner, tun.Remote)
-			} else if ValidKind(tun.Type) && !AddrCompatible(tun.Type, tun.Remote) {
+			} else {
+				v.checkEndpoint(owner+" remote endpoint", tun.Remote)
+			}
+			if tun.Remote.IsValid() && ValidKind(tun.Type) && !AddrCompatible(tun.Type, tun.Remote) {
 				v.errorf("%s: remote endpoint %s is incompatible with tunnel type %s", owner, tun.Remote, tun.Type)
 			}
 			claimIfname(hexname, resolvedExtIfname(provider, tun.Netif), owner)
@@ -151,7 +155,63 @@ func (cfg *Config) Validate() []error {
 		}
 	}
 
+	v.checkNodeAddresses()
 	return v.errs
+}
+
+// checkNodeAddresses verifies that no address is assigned twice on the same
+// node across all of its tunnel interfaces, counting the implicit linknet
+// addresses. A duplicate would only surface when networkd tries to add the
+// address a second time. (The case of an address duplicating its own
+// tunnel's linknet is reported by checkNetif and skipped here.)
+func (v *validator) checkNodeAddresses() {
+	claimed := map[string]map[netip.Addr]string{}
+	claim := func(hexname string, addr netip.Addr, owner string) {
+		m := claimed[hexname]
+		if m == nil {
+			m = map[netip.Addr]string{}
+			claimed[hexname] = m
+		}
+		if prev, dup := m[addr]; dup {
+			v.errorf("node %s: address %s is assigned by both %s and %s", hexname, addr, prev, owner)
+		} else {
+			m[addr] = owner
+		}
+	}
+	for _, key := range sortedKeys(v.cfg.IntTunnels) {
+		if !tunKeyRegexp.MatchString(key) {
+			continue
+		}
+		tun := v.cfg.IntTunnels[key]
+		for side, netif := range []*TunnelNetif{tun.Netif0, tun.Netif1} {
+			hexname := key[side*2 : side*2+2]
+			owner := fmt.Sprintf("tunnel %s netif%d", key, side)
+			linknet := v.cfg.LinknetAddr(key, side)
+			claim(hexname, linknet.Addr(), owner+" (linknet)")
+			if netif == nil {
+				continue
+			}
+			for _, addr := range netif.Addresses {
+				if addr == linknet {
+					continue
+				}
+				claim(hexname, addr.Addr().Unmap(), owner)
+			}
+		}
+	}
+	for _, hexname := range sortedKeys(v.cfg.Nodes) {
+		node := v.cfg.Nodes[hexname]
+		for _, provider := range sortedKeys(node.ExtTunnels) {
+			tun := node.ExtTunnels[provider]
+			if tun.Netif == nil {
+				continue
+			}
+			owner := fmt.Sprintf("external tunnel %s", provider)
+			for _, addr := range tun.Netif.Addresses {
+				claim(hexname, addr.Addr().Unmap(), owner)
+			}
+		}
+	}
 }
 
 func validIfname(name string) bool {
@@ -210,6 +270,9 @@ func (v *validator) checkNetif(owner, key string, side int, node *Node, netif *T
 	}
 	seen := map[netip.Addr]bool{}
 	for _, addr := range netif.Addresses {
+		if addr.Addr().IsUnspecified() || addr.Addr().IsMulticast() {
+			v.errorf("%s: address %s cannot be assigned to an interface", owner, addr)
+		}
 		if key != "" && addr == v.cfg.LinknetAddr(key, side) {
 			v.errorf("%s: address %s duplicates the implicit linknet address, remove it", owner, addr)
 		}
@@ -244,8 +307,26 @@ func (v *validator) checkRoute(owner string, r *TunnelRoute) {
 		v.errorf("%s: route has an invalid destination", owner)
 		return
 	}
-	if r.Via.IsValid() && r.Via.Unmap().Is4() != r.To.Addr().Unmap().Is4() {
-		v.errorf("%s: route to %s has a gateway %s of the other address family", owner, r.To, r.Via)
+	if r.Via.IsValid() {
+		v.checkEndpoint(fmt.Sprintf("%s route to %s gateway", owner, r.To), r.Via)
+		if r.Via.Unmap().Is4() != r.To.Addr().Unmap().Is4() {
+			v.errorf("%s: route to %s has a gateway %s of the other address family", owner, r.To, r.Via)
+		}
+	}
+}
+
+// checkEndpoint rejects addresses that can never be a tunnel endpoint or
+// gateway: unspecified, multicast, and loopback addresses. Without these
+// checks, a placeholder such as 0.0.0.0 in a hand-written file would pass
+// validation and only fail when networkd tries to build the tunnel.
+func (v *validator) checkEndpoint(owner string, addr netip.Addr) {
+	switch {
+	case addr.IsUnspecified():
+		v.errorf("%s: %s is the unspecified address", owner, addr)
+	case addr.IsMulticast():
+		v.errorf("%s: %s is a multicast address", owner, addr)
+	case addr.IsLoopback():
+		v.errorf("%s: %s is a loopback address", owner, addr)
 	}
 }
 
