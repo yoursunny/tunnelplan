@@ -46,6 +46,37 @@ func TestUpCommands(t *testing.T) {
 	}
 }
 
+func TestUpCommandsGRE(t *testing.T) {
+	cfg, err := config.Load([]byte(`
+linknets = "2001:db8:a301::/48"
+[nodes.a0]
+hostname = "vps0"
+endpoints = ["192.0.2.10"]
+[nodes.b0]
+hostname = "box0"
+endpoints = ["192.0.2.20"]
+[int-tunnels.a0b0]
+type = "gre"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ifaces, err := cfg.Ifaces("a0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := firewall.UpCommands(ifaces)
+	want := []string{
+		"iptables -N TUNNELPLAN",
+		"iptables -F TUNNELPLAN",
+		"iptables -A TUNNELPLAN -s 192.0.2.20 -p gre -j ACCEPT",
+		"iptables -I INPUT 1 -j TUNNELPLAN",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("UpCommands(gre):\n got %q\nwant %q", got, want)
+	}
+}
+
 type recordingRunner struct {
 	calls   []string
 	failOn  map[string]bool
