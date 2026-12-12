@@ -38,6 +38,13 @@ func renderNetdev(iface config.Iface) string {
 	fmt.Fprintf(&b, "Kind=%s\n", iface.Kind)
 	fmt.Fprintf(&b, "MTUBytes=%d\n", iface.MTU)
 	b.WriteString("\n[Tunnel]\n")
+	// Independent=yes: without it, networkd defers tunnel creation until
+	// the Local address is configured on some interface, and that trigger
+	// does not reliably fire (first seen on vps5: files present before
+	// networkd started, uplink address assigned afterwards, tunnel never
+	// created). The interface should exist from boot; it passes traffic
+	// once the local address is up.
+	b.WriteString("Independent=yes\n")
 	fmt.Fprintf(&b, "Local=%s\n", iface.Local)
 	fmt.Fprintf(&b, "Remote=%s\n", iface.Remote)
 	return b.String()

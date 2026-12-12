@@ -39,6 +39,7 @@ Kind=ip6gre
 MTUBytes=1420
 
 [Tunnel]
+Independent=yes
 Local=2001:db8:30::30
 Remote=2001:db8:10::10
 `
@@ -75,6 +76,7 @@ Kind=sit
 MTUBytes=1420
 
 [Tunnel]
+Independent=yes
 Local=192.0.2.30
 Remote=192.0.2.1
 `
