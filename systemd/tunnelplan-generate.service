@@ -1,8 +1,16 @@
 [Unit]
 Description=Generate tunnelplan networkd units
 Documentation=https://github.com/yoursunny/tunnelplan
-Before=systemd-networkd.service
+# systemd-networkd starts in sysinit, before sysinit.target. A normal
+# service has implicit After=sysinit.target, which would make
+# Before=systemd-networkd.service an ordering cycle that systemd breaks
+# by dropping the edge -- networkd then starts before the generated
+# files exist and never sees them (networkctl reload does not create
+# new netdevs either). DefaultDependencies=no plus WantedBy=sysinit.target
+# puts this unit in the same early transaction, ordered before networkd.
+DefaultDependencies=no
 After=local-fs.target
+Before=systemd-networkd.service
 
 [Service]
 Type=oneshot
@@ -31,4 +39,4 @@ CapabilityBoundingSet=
 RestrictAddressFamilies=none
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target

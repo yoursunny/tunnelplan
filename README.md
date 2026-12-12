@@ -91,3 +91,6 @@ cp systemd/tunnelplan-generate.service systemd/tunnelplan-firewall.service /etc/
 systemctl daemon-reload
 systemctl enable tunnelplan-generate.service tunnelplan-firewall.service
 ```
+
+Then reboot. `tunnelplan-generate` runs in sysinit, ordered before `systemd-networkd`, so the generated files exist when networkd first reads its configuration.
+`networkctl reload` does not create new netdevs, so it cannot substitute for the reboot after first install or after adding a tunnel.
